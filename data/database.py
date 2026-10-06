@@ -45,6 +45,42 @@ def create_entry(location, username, ciphertext, nonce, authentication_tag,path=
     finally:
         close_connection(connection)
 
+def get_all_entries(path=""):
+    connection = None
+    try:
+        query = "SELECT * FROM entries"
+        if path.strip() == "":
+            connection = open_connection(VAULT_DB_PATH)
+        else:
+            connection = open_connection(path)
+        if not connection:
+            return False
+        cursor = connection.cursor()
+        cursor.execute(query)
+        return cursor.fetchall()
+    except Exception:
+        return False
+    finally:
+        close_connection(connection)
+
+def get_entry(entry_id, path=""):
+    connection = None
+    try:
+        query = "SELECT * FROM entries where id = ?"
+        if path.strip() == "":
+            connection = open_connection(VAULT_DB_PATH)
+        else:
+            connection = open_connection(path)
+        if not connection:
+            return False
+        cursor = connection.cursor()
+        cursor.execute(query, (entry_id,))
+        return cursor.fetchone()
+    except Exception:
+        return False
+    finally:
+        close_connection(connection)
+
 def initialize_database(path=""):
     if path.strip() == "":
         connection = open_connection(VAULT_DB_PATH)
