@@ -73,3 +73,111 @@ def test_create_entry_invalid_db_path():
                           encrypted_data["nonce"], encrypted_data["authentication_tag"],
                           "invalid/path/database.db")
     assert not entry
+
+def test_get_entry(tmp_path):
+    db_path = tmp_path / "fake_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("MyPassword123", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    encrypted_data = encryption.encrypt(key, b'Test data')
+    database.create_entry("Santander", "georgejesus", encrypted_data["ciphertext"],
+                                  encrypted_data["nonce"], encrypted_data["authentication_tag"],
+                                  str(db_path))
+    query = "SELECT id FROM entries where location = ? AND username = ?"
+    connection = database.open_connection(str(db_path))
+    cursor = connection.cursor()
+    entry_id = cursor.execute(query, ("Santander", "georgejesus")).fetchone()
+    database.close_connection(connection)
+
+    entry = database.get_entry(entry_id["id"], str(db_path))
+
+    assert entry["location"] == "Santander"
+    assert entry["username"] == "georgejesus"
+    assert entry["ciphertext"] == encrypted_data["ciphertext"]
+    assert entry["nonce"] == encrypted_data["nonce"]
+    assert entry["authentication_tag"] == encrypted_data["authentication_tag"]
+
+def test_get_entry_invalid_id(tmp_path):
+    db_path = tmp_path / "fake_database1.db"
+    database.initialize_database(str(db_path))
+    entry = database.get_entry(-999, str(db_path))
+    assert entry is None
+
+def test_get_entry_invalid_db_path():
+    db_path = "invalid_database.db/folder_error"
+    entry = database.get_entry(1, str(db_path))
+    assert not entry
+
+def test_get_all_entries(tmp_path):
+    db_path = tmp_path / "fake_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("MyPassword090", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    encrypted_data = encryption.encrypt(key, b'Test data')
+    database.create_entry("Git", "georgehebo", encrypted_data["ciphertext"],
+                          encrypted_data["nonce"], encrypted_data["authentication_tag"],
+                          str(db_path))
+
+    database.create_entry("GitLab", "georgedejesus", encrypted_data["ciphertext"],
+                          encrypted_data["nonce"], encrypted_data["authentication_tag"],
+                          str(db_path))
+
+    database.create_entry("GitHub", "georgejesus", encrypted_data["ciphertext"],
+                          encrypted_data["nonce"], encrypted_data["authentication_tag"],
+                          str(db_path))
+
+    entries = database.get_all_entries(str(db_path))
+
+    assert len(entries) == 3
+
+def test_get_all_entries_empty_return(tmp_path):
+    db_path = tmp_path / "test_db.db"
+    database.initialize_database(str(db_path))
+    entries = database.get_all_entries(str(db_path))
+    assert len(entries) == 0
+
+def test_get_all_entries_check_entries_values(tmp_path):
+    db_path = tmp_path / "test_db1.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("MyPassword090", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    encrypted_data1 = encryption.encrypt(key, b'Test data1')
+    encrypted_data2 = encryption.encrypt(key, b'Test data2')
+    encrypted_data3 = encryption.encrypt(key, b'Test data3')
+    database.create_entry("Git", "georgehebo", encrypted_data1["ciphertext"],
+                          encrypted_data1["nonce"], encrypted_data1["authentication_tag"],
+                          str(db_path))
+
+    database.create_entry("GitLab", "georgedejesus", encrypted_data2["ciphertext"],
+                          encrypted_data2["nonce"], encrypted_data2["authentication_tag"],
+                          str(db_path))
+
+    database.create_entry("GitHub", "georgejesus", encrypted_data3["ciphertext"],
+                          encrypted_data3["nonce"], encrypted_data3["authentication_tag"],
+                          str(db_path))
+
+    locations = ["Git", "GitLab", "GitHub"]
+    usernames = ["georgehebo", "georgedejesus", "georgejesus"]
+    encrypted_data_records = [encrypted_data1, encrypted_data2, encrypted_data3]
+
+    entries = database.get_all_entries(str(db_path))
+
+    assert len(entries) == 3
+
+    for i, entry in enumerate(entries):
+        assert entry["location"] == locations[i]
+        assert entry["username"] == usernames[i]
+        assert entry["ciphertext"] == encrypted_data_records[i]["ciphertext"]
+        assert entry["nonce"] == encrypted_data_records[i]["nonce"]
+        assert entry["authentication_tag"] == encrypted_data_records[i]["authentication_tag"]
+
+def test_get_all_entries_invalid_db_path():
+    db_path = "invalid_database.db/folder_error"
+    entries = database.get_all_entries(str(db_path))
+    assert entries is False
