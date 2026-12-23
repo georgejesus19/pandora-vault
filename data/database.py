@@ -111,6 +111,26 @@ def update_entry(entry_id, location, username, ciphertext, nonce, authentication
     finally:
         close_connection(connection)
 
+def delete_entry(entry_id, path=""):
+    connection = None
+    try:
+        query = "DELETE FROM entries WHERE id = ?"
+
+        if path.strip() == "":
+            connection = open_connection(VAULT_DB_PATH)
+        else:
+            connection = open_connection(path)
+        if not connection:
+            return False
+        cursor = connection.cursor()
+        cursor.execute(query, (entry_id,))
+        connection.commit()
+        return cursor.rowcount == 1
+    except Exception:
+        return False
+    finally:
+        close_connection(connection)
+
 def initialize_database(path=""):
     if path.strip() == "":
         connection = open_connection(VAULT_DB_PATH)
