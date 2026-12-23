@@ -81,6 +81,36 @@ def get_entry(entry_id, path=""):
     finally:
         close_connection(connection)
 
+def update_entry(entry_id, location, username, ciphertext, nonce, authentication_tag, path=""):
+    connection = None
+    updated_at = datetime.datetime.now().replace(microsecond=0).isoformat()
+    try:
+        query = """
+                UPDATE entries
+                SET 
+                    location           = ?,
+                    username           = ?,
+                    ciphertext         = ?,
+                    nonce              = ?,
+                    authentication_tag = ?,
+                    updated_at         = ?
+                WHERE id = ?
+                """
+        if path.strip() == "":
+            connection = open_connection(VAULT_DB_PATH)
+        else:
+            connection = open_connection(path)
+        if not connection:
+            return False
+        cursor = connection.cursor()
+        cursor.execute(query, (location, username, ciphertext, nonce, authentication_tag, updated_at, entry_id))
+        connection.commit()
+        return cursor.rowcount == 1
+    except Exception:
+        return False
+    finally:
+        close_connection(connection)
+
 def initialize_database(path=""):
     if path.strip() == "":
         connection = open_connection(VAULT_DB_PATH)
