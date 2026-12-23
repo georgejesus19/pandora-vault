@@ -10,15 +10,17 @@ DEFAULT_PARALLELISM = kfd.DEFAULT_PARALLELISM
 SALT_LENGTH = kfd.SALT_LENGTH
 NONCE_LENGTH = encryption.NONCE_LENGTH
 
-def test_database_creation():
-    database_creation = database.initialize_database("test_file/test_database.db")
+def test_database_creation(tmp_path):
+    db_path = tmp_path / "test_db.db"
+    database_creation = database.initialize_database(str(db_path))
     assert database_creation
 
-def test_database_entries():
+def test_database_entries(tmp_path):
+    db_path = tmp_path / "test_db.db"
     expected_colunms = ["id", "location", "username", "ciphertext",
                         "nonce", "authentication_tag", "created_at", "updated_at"]
-
-    connection = database.open_connection("test_file/test_database.db")
+    database.initialize_database(str(db_path))
+    connection = database.open_connection(str(db_path))
     cursor = connection.cursor()
     info = cursor.execute("PRAGMA table_info('entries')").fetchall()
     database.close_connection(connection)
@@ -26,8 +28,9 @@ def test_database_entries():
     columns_name = [line["name"] for line in info]
     assert expected_colunms == columns_name
 
-def test_create_entry():
-    database.initialize_database("test_file/test_database.db")
+def test_create_entry(tmp_path):
+    db_path = tmp_path / "test_db.db"
+    database.initialize_database(str(db_path))
     salt =  secrets.token_bytes(SALT_LENGTH)
     key = kfd.derive_key("MyPassword1234", salt,
                          DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
@@ -35,7 +38,7 @@ def test_create_entry():
     encrypted_data = encryption.encrypt(key, b'Test data')
     entry = database.create_entry("github", "georgehebo", encrypted_data["ciphertext"],
                                   encrypted_data["nonce"], encrypted_data["authentication_tag"],
-                                  "test_file/test_database.db")
+                                  str(db_path))
     assert entry
 
 def test_create_entry_data(tmp_path):
@@ -224,4 +227,30 @@ def test_update_entry_invalid_path():
     result = database.update_entry(1, "GitHub", "Hebo",
                                    b'11', b'12',
                                    b'34', db_path)
+    assert not result
+
+def test_delete_entry(tmp_path):
+    db_path = tmp_path / "test_db.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("MyPassword090", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    encrypted_data = encryption.encrypt(key, b'Test data1')
+    database.create_entry("GitLab", "georgedejesus", encrypted_data["ciphertext"],
+                          encrypted_data["nonce"], encrypted_data["authentication_tag"],
+                          str(db_path))
+
+    result = database.delete_entry(1, str(db_path))
+    assert result
+
+def test_delete_invalid_entry(tmp_path):
+    db_path = tmp_path / "test_db.db"
+    database.initialize_database(str(db_path))
+    result = database.delete_entry(1, str(db_path))
+    assert not result
+
+def test_delete_invalid_entry_path():
+    db_path = "invalid/path"
+    result = database.delete_entry(1, str(db_path))
     assert not result
