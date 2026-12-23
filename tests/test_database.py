@@ -181,3 +181,47 @@ def test_get_all_entries_invalid_db_path():
     db_path = "invalid_database.db/folder_error"
     entries = database.get_all_entries(str(db_path))
     assert entries is False
+
+def test_update_entry(tmp_path):
+    db_path = tmp_path / "test_db.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("MyPassword090", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    encrypted_data = encryption.encrypt(key, b'Test data1')
+    database.create_entry("GitLab", "georgedejesus", encrypted_data["ciphertext"],
+                          encrypted_data["nonce"], encrypted_data["authentication_tag"],
+                          str(db_path))
+
+    original_entry = database.get_entry(1, str(db_path))
+    replace_data = encryption.encrypt(key, b'Test data2')
+    result = database.update_entry(original_entry["id"], "GitHub", "Hebo",
+                                 replace_data["ciphertext"], replace_data["nonce"], replace_data["authentication_tag"],
+                                 str(db_path))
+
+    updated_entry = database.get_entry(1, str(db_path))
+
+    assert result
+    assert updated_entry["location"] == "GitHub"
+    assert updated_entry["username"] == "Hebo"
+    assert updated_entry["ciphertext"] != encrypted_data["ciphertext"]
+    assert updated_entry["nonce"] != encrypted_data["nonce"]
+    assert updated_entry["authentication_tag"] != encrypted_data["authentication_tag"]
+    assert original_entry["created_at"] == updated_entry["created_at"]
+
+def test_update_entry_invalid_id(tmp_path):
+    db_path = tmp_path / "test_db.db"
+    database.initialize_database(str(db_path))
+    result = database.update_entry(1, "GitHub", "Hebo",
+                                   b'11', b'11',
+                                   b'11',
+                                   str(db_path))
+    assert not result
+
+def test_update_entry_invalid_path():
+    db_path = "invalid_path/bad_path"
+    result = database.update_entry(1, "GitHub", "Hebo",
+                                   b'11', b'12',
+                                   b'34', db_path)
+    assert not result
