@@ -1,5 +1,7 @@
 from datetime import datetime
 from contextlib import suppress
+from logging import exception
+
 
 def validate_entry(entry):
     """
@@ -66,4 +68,13 @@ def validate_entry(entry):
     if data_updated_at is None:
         return False
 
+    return True
+
+def validate_entry_input(location, username, password):
+    if not isinstance(location, str) or location.strip() == "":
+        return False
+    if username is not None and not isinstance(username, str):
+        return False
+    if not isinstance(password, str) or password.strip() == "":
+        return False
     return True
