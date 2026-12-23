@@ -1,4 +1,4 @@
-from data import schemas
+from src import schemas
 
 valid_entry = {
     "id": 1,

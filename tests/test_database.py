@@ -1,6 +1,5 @@
 import secrets
-import pytest
-from data import database
+from src import database
 import src.crypto.kfd as kfd
 import src.crypto.encryption as encryption
 
@@ -50,8 +49,8 @@ def test_create_entry_data(tmp_path):
                          DEFAULT_PARALLELISM)
     encrypted_data = encryption.encrypt(key, b'Test data')
     database.create_entry("github", "georgehebo", encrypted_data["ciphertext"],
-                                  encrypted_data["nonce"], encrypted_data["authentication_tag"],
-                                  str(db_path))
+                          encrypted_data["nonce"], encrypted_data["authentication_tag"],
+                          str(db_path))
     connection = database.open_connection(str(db_path))
     cursor = connection.cursor()
     query = "SELECT * FROM entries"
@@ -73,7 +72,7 @@ def test_create_entry_invalid_db_path():
                          DEFAULT_PARALLELISM)
     encrypted_data = encryption.encrypt(key, b'Test data')
     entry = database.create_entry("github", "georgehebo", encrypted_data["ciphertext"],
-                          encrypted_data["nonce"], encrypted_data["authentication_tag"],
+                                  encrypted_data["nonce"], encrypted_data["authentication_tag"],
                           "invalid/path/database.db")
     assert not entry
 
@@ -86,8 +85,8 @@ def test_get_entry(tmp_path):
                          DEFAULT_PARALLELISM)
     encrypted_data = encryption.encrypt(key, b'Test data')
     database.create_entry("Santander", "georgejesus", encrypted_data["ciphertext"],
-                                  encrypted_data["nonce"], encrypted_data["authentication_tag"],
-                                  str(db_path))
+                          encrypted_data["nonce"], encrypted_data["authentication_tag"],
+                          str(db_path))
     query = "SELECT id FROM entries where location = ? AND username = ?"
     connection = database.open_connection(str(db_path))
     cursor = connection.cursor()
@@ -200,8 +199,8 @@ def test_update_entry(tmp_path):
     original_entry = database.get_entry(1, str(db_path))
     replace_data = encryption.encrypt(key, b'Test data2')
     result = database.update_entry(original_entry["id"], "GitHub", "Hebo",
-                                 replace_data["ciphertext"], replace_data["nonce"], replace_data["authentication_tag"],
-                                 str(db_path))
+                                   replace_data["ciphertext"], replace_data["nonce"], replace_data["authentication_tag"],
+                                   str(db_path))
 
     updated_entry = database.get_entry(1, str(db_path))
 
