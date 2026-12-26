@@ -1,6 +1,5 @@
-import schemas
-import database
-import crypto.encryption as encryption
+from src import schemas, database
+from src.crypto import encryption
 
 def create_vault_entry(location, username, password, key, path=""):
     try:
