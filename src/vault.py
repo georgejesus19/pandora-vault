@@ -12,3 +12,24 @@ def create_vault_entry(location, username, password, key, path=""):
         return result
     except Exception:
         return False
+
+def get_vault_entry(entry_id, key, path=""):
+    try:
+        entry = database.get_entry(entry_id, path)
+        if entry is None:
+            return None
+        if not entry:
+            return False
+
+        password = encryption.decrypt(key, entry["nonce"], entry["ciphertext"], entry["authentication_tag"])
+
+        return {
+            "id": entry["id"],
+            "location": entry["location"],
+            "username": entry["username"],
+            "password": password,
+            "created_at": entry["created_at"],
+            "updated_at": entry["updated_at"]
+            }
+    except Exception:
+        return False
