@@ -196,3 +196,171 @@ def test_get_all_vault_entries_invalid_path(tmp_path):
                          DEFAULT_PARALLELISM)
     vault_entries = vault.get_all_vault_entries(key, str(db_path))
     assert vault_entries is False
+
+def test_update_vault_entry_location(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    old_entry = database.get_entry(1, str(db_path))
+    result = vault.update_vault_entry(1, key, location="gitlab", path=str(db_path))
+    updated_entry = database.get_entry(1, str(db_path))
+
+
+    assert result is True
+    assert updated_entry["location"] == "gitlab"
+    assert old_entry["ciphertext"] == updated_entry["ciphertext"]
+    assert old_entry["nonce"] == updated_entry["nonce"]
+    assert old_entry["authentication_tag"] == updated_entry["authentication_tag"]
+
+def test_update_vault_entry_username(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    result = vault.update_vault_entry(1, key, username="georgehebo", path=str(db_path))
+    updated_entry = vault.get_vault_entry(1, key, str(db_path))
+    assert result is True
+    assert updated_entry["location"] == "github"
+    assert updated_entry["password"] == b'SAMUMATE20'
+    assert updated_entry["username"] == "georgehebo"
+
+def test_update_vault_entry_remove_username(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    result = vault.update_vault_entry(1, key, username=None, path=str(db_path))
+    updated_entry = vault.get_vault_entry(1, key, str(db_path))
+    assert result is True
+    assert updated_entry["username"] is None
+    assert updated_entry["location"] == "github"
+    assert updated_entry["password"] == b'SAMUMATE20'
+
+def test_update_vault_entry_password(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    old_ciphertext = database.get_entry(1, str(db_path))["ciphertext"]
+    result = vault.update_vault_entry(1, key, password="SAMUMATE21", path=str(db_path))
+    updated_entry = vault.get_vault_entry(1, key, str(db_path))
+    updated_ciphertext = database.get_entry(1, str(db_path))["ciphertext"]
+    assert result is True
+    assert updated_entry["password"] == b'SAMUMATE21'
+    assert updated_entry["username"] == "georgejesus"
+    assert updated_entry["location"] == "github"
+    assert old_ciphertext != updated_ciphertext
+
+def test_update_vault_entry_all_fields(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    result = vault.update_vault_entry(1, key, "gitlab", "georgehebo", "SAMUMATE21", str(db_path))
+    updated_entry = vault.get_vault_entry(1, key, str(db_path))
+    assert result is True
+    assert updated_entry["location"] == "gitlab"
+    assert updated_entry["username"] == "georgehebo"
+    assert updated_entry["password"] == b'SAMUMATE21'
+
+def test_update_vault_entry_invalid_id(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    result = vault.update_vault_entry(1, key, "github", "jonas", "JONAS1234", str(db_path))
+    assert result is None
+
+def test_update_vault_entry_invalid_key(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    invalid_key = kfd.derive_key("VaultPassword12", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    result = vault.update_vault_entry(1, invalid_key, "github", "jonas", "JONAS1234", str(db_path))
+    assert result is False
+
+def test_update_vault_entry_invalid_path(tmp_path):
+    db_path = tmp_path / "caminhoinexistente" / "test_database.db"
+    result = vault.update_vault_entry(1, b'dummy_key', "github", "jonas", "JONAS1234", str(db_path))
+    assert result is False
+
+def test_update_vault_entry_invalid_location(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    result = vault.update_vault_entry(1, key, location="  ", path=str(db_path))
+    entry = vault.get_vault_entry(1, key, str(db_path))
+
+    assert result is False
+    assert entry["location"] == "github"
+
+def test_update_vault_entry_invalid_password(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    result = vault.update_vault_entry(1, key, password="  ", path=str(db_path))
+    entry = vault.get_vault_entry(1, key, str(db_path))
+
+    assert result is False
+    assert entry["password"] == b'SAMUMATE20'
+
+def test_update_vault_entry_invalid_username(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    result = vault.update_vault_entry(1, key, username=1233, path=str(db_path))
+    entry = vault.get_vault_entry(1, key, str(db_path))
+
+    assert result is False
+    assert entry["username"] == "georgejesus"
+
+def test_update_vault_entry_no_fields(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    result = vault.update_vault_entry(1, key, path=str(db_path))
+    entry = vault.get_vault_entry(1, key, str(db_path))
+    assert result is False
+    assert entry["location"] == "github"
+    assert entry["username"] == "georgejesus"
+    assert entry["password"] == b'SAMUMATE20'
