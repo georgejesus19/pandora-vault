@@ -110,3 +110,16 @@ def update_vault_entry(entry_id, key, location=UNSET, username=UNSET, password=U
             return False
     except Exception:
         return False
+
+def delete_vault_entry(entry_id, key, path=""):
+    try:
+        entry = database.get_entry(entry_id, path)
+        if entry is None:
+            return None
+        if entry is False:
+            return False
+
+        encryption.decrypt(key, entry["nonce"], entry["ciphertext"], entry["authentication_tag"])
+        return database.delete_entry(entry["id"], path)
+    except Exception:
+        return False

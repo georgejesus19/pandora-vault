@@ -364,3 +364,69 @@ def test_update_vault_entry_no_fields(tmp_path):
     assert entry["location"] == "github"
     assert entry["username"] == "georgejesus"
     assert entry["password"] == b'SAMUMATE20'
+
+def test_delete_vault_entry(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    delete_result = vault.delete_vault_entry(1, key, str(db_path))
+    entry = vault.get_vault_entry(1, key, str(db_path))
+    assert delete_result is True
+    assert entry is None
+
+def test_delete_vault_entry_invalid_id(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    delete_result = vault.delete_vault_entry(1, key, str(db_path))
+    assert delete_result is None
+
+def test_delete_vault_entry_invalid_key(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    invalid_key = kfd.derive_key("VaultPassword_12345", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    delete_result = vault.delete_vault_entry(1, invalid_key, str(db_path))
+    entry = vault.get_vault_entry(1, key, str(db_path))
+    assert delete_result is False
+    assert entry is not None
+    assert entry["password"] == b'SAMUMATE20'
+
+def test_delete_vault_entry_invalid_path(tmp_path):
+    db_path = tmp_path / "noneexistent" /"test_database.db"
+    delete_result = vault.delete_vault_entry(1, b'dummy_key', str(db_path))
+    assert delete_result is False
+
+def test_delete_vault_entry_multiple_entries(tmp_path):
+    db_path = tmp_path / "test_database.db"
+    database.initialize_database(str(db_path))
+    salt = secrets.token_bytes(SALT_LENGTH)
+    key = kfd.derive_key("VaultPassword", salt,
+                         DEFAULT_MEMORY_COST, DEFAULT_TIME_COST,
+                         DEFAULT_PARALLELISM)
+    vault.create_vault_entry("github", "georgejesus", "SAMUMATE20", key, str(db_path))
+    vault.create_vault_entry("gitlab", "georgehebo", "SAMUMATE21", key, str(db_path))
+    vault.create_vault_entry("vault", "andre", "SAMUMATE22", key, str(db_path))
+    delete_result = vault.delete_vault_entry(2, key, str(db_path))
+    first_entry = vault.get_vault_entry(1, key, str(db_path))
+    second_entry = vault.get_vault_entry(2, key, str(db_path))
+    third_entry = vault.get_vault_entry(3, key, str(db_path))
+    assert delete_result is True
+    assert first_entry is not None
+    assert second_entry is None
+    assert third_entry is not None
+    assert first_entry["password"] == b'SAMUMATE20'
+    assert third_entry["password"] == b'SAMUMATE22'
