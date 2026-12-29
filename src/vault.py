@@ -1,6 +1,8 @@
 from src import schemas, database
 from src.crypto import encryption
 
+UNSET = object()
+
 def create_vault_entry(location, username, password, key, path=""):
     try:
         if not schemas.validate_entry_input(location, username, password):
@@ -56,5 +58,55 @@ def get_all_vault_entries(key, path=""):
                 "updated_at": entry["updated_at"]
             })
         return vault_entries
+    except Exception:
+        return False
+
+def update_vault_entry(entry_id, key, location=UNSET, username=UNSET, password=UNSET, path=""):
+    try:
+        if location is not UNSET or username is not UNSET or password is not UNSET:
+
+            entry = database.get_entry(entry_id, path)
+
+            if entry is None:
+                return None
+            if entry is False:
+                return False
+
+            encryption.decrypt(key, entry["nonce"], entry["ciphertext"], entry["authentication_tag"])
+
+            if password is UNSET:
+
+                new_password_data = {"ciphertext": entry["ciphertext"],
+                                     "nonce": entry["nonce"],
+                                     "authentication_tag": entry["authentication_tag"]}
+            else:
+                if not isinstance(password, str) or password.strip() == "":
+                    return False
+                bytes_password = password.encode("utf-8")
+                new_password_data = encryption.encrypt(key, bytes_password)
+
+            if location is UNSET:
+                new_location = entry["location"]
+            else:
+                if not isinstance(location, str) or location.strip() == "":
+                    return False
+                new_location = location.strip()
+
+            if username is UNSET:
+                new_username = entry["username"]
+            elif username is None:
+                new_username = None
+            elif not isinstance(username, str):
+                return False
+            elif username.strip() == "":
+                new_username = None
+            else:
+                new_username = username.strip()
+
+            updated_entry = database.update_entry(entry["id"], new_location, new_username, new_password_data["ciphertext"],
+                                                  new_password_data["nonce"], new_password_data["authentication_tag"], path)
+            return updated_entry
+        else:
+            return False
     except Exception:
         return False
